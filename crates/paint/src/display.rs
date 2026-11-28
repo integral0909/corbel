@@ -109,7 +109,7 @@ pub fn build_display_list(root: &Fragment, loader: &UrlLoader) -> Vec<Item> {
         loader,
         canvas_bg_from: from,
     };
-    b.stacking_context(root, 0.0, 0.0);
+    b.stacking_context(root, 0.0, 0.0, false);
     b.items
 }
 
@@ -140,10 +140,13 @@ struct Deferred<'f> {
     clips: Vec<RectF>,
     z: i32,
     order: usize,
+    /// Positioned with `z-index: auto`: painted like a stacking context, but
+    /// its positioned descendants belong to the enclosing context.
+    pseudo: bool,
 }
 
 impl Builder<'_> {
-    fn stacking_context(&mut self, f: &Fragment, ox: f32, oy: f32) {
+    fn stacking_context(&mut self, f: &Fragment, ox: f32, oy: f32, pseudo: bool) {
         let layer = f.style.opacity < 1.0;
         if layer {
             self.items.push(Item::PushLayer(f.style.opacity));
@@ -170,6 +173,9 @@ impl Builder<'_> {
                 &mut floats,
                 &mut order,
             );
+        }
+        if pseudo {
+            positioned.clear();
         }
         positioned.sort_by_key(|d| (d.z, d.order));
         // Negative z-index.
@@ -206,7 +212,8 @@ impl Builder<'_> {
 
     fn deferred(&mut self, d: &Deferred) {
         let (frag, ox, oy) = (d.frag, d.ox, d.oy);
-        self.with_clips(&d.clips, |b| b.stacking_context(frag, ox, oy));
+        let pseudo = d.pseudo;
+        self.with_clips(&d.clips, |b| b.stacking_context(frag, ox, oy, pseudo));
     }
 
     fn with_clips(&mut self, clips: &[RectF], f: impl FnOnce(&mut Self)) {
@@ -221,7 +228,7 @@ impl Builder<'_> {
 
     /// Paints a float or inline-block as if it were a stacking context.
     fn atomic(&mut self, f: &Fragment, ox: f32, oy: f32) {
-        self.stacking_context(f, ox, oy);
+        self.stacking_context(f, ox, oy, false);
     }
 
     fn overflow_clip(&self, f: &Fragment, x: f32, y: f32) -> Option<RectF> {
@@ -624,6 +631,7 @@ fn collect<'f>(
 ) {
     if is_positioned(f) || creates_context(f) {
         *order += 1;
+        let pseudo = !creates_context(f);
         positioned.push(Deferred {
             frag: f,
             ox,
@@ -631,7 +639,29 @@ fn collect<'f>(
             clips: clips.clone(),
             z: f.style.z_index.unwrap_or(0),
             order: *order,
+            pseudo,
         });
+        if pseudo {
+            // Its positioned descendants join this stacking context.
+            let x = ox + f.rect.x;
+            let y = oy + f.rect.y;
+            let clip = if matches!(f.kind, FragmentKind::Box) && f.style.overflow_x.clips() {
+                let p = f.padding_rect();
+                Some(RectF::new(x + p.x - f.rect.x, y + p.y - f.rect.y, p.w, p.h))
+            } else {
+                None
+            };
+            if let Some(c) = clip {
+                clips.push(c);
+            }
+            let mut ignored_floats = Vec::new();
+            for c in &f.children {
+                collect_positioned_only(c, x, y, clips, positioned, &mut ignored_floats, order);
+            }
+            if clip.is_some() {
+                clips.pop();
+            }
+        }
         return;
     }
     if matches!(f.kind, FragmentKind::Box) && is_float(f) {
@@ -1100,4 +1130,26 @@ fn side_wedges(o: &RectF, i: &RectF) -> [Vec<Vec2>; 4] {
             p(i.x, i.bottom()),
         ],
     ]
+}
+
+/// Like [`collect`] but without recording floats (they are painted by the
+/// pseudo stacking context that owns them).
+fn collect_positioned_only<'f>(
+    f: &'f Fragment,
+    ox: f32,
+    oy: f32,
+    clips: &mut Vec<RectF>,
+    positioned: &mut Vec<Deferred<'f>>,
+    scratch: &mut Vec<(&'f Fragment, f32, f32, Vec<RectF>)>,
+    order: &mut usize,
+) {
+    if !(is_positioned(f) || creates_context(f))
+        && matches!(f.kind, FragmentKind::Box)
+        && is_float(f)
+    {
+        // Positioned boxes inside floats are painted by the float.
+        return;
+    }
+    collect(f, ox, oy, clips, positioned, scratch, order);
+    scratch.clear();
 }
