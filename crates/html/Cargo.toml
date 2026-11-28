@@ -1,0 +1,10 @@
+[package]
+name = "corbel-html"
+description = "HTML tokenizer, tree builder and DOM for corbel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
