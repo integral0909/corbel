@@ -69,7 +69,7 @@ fn paeth(a: u8, b: u8, c: u8) -> u8 {
 
 /// Encodes RGBA pixels. If every pixel is opaque, an RGB image is written.
 pub fn encode(img: &Image) -> Vec<u8> {
-    encode_with(img, Level::Best)
+    encode_with(img, Level::Fast)
 }
 
 /// Encodes with a chosen compression level.
@@ -84,7 +84,6 @@ pub fn encode_with(img: &Image, level: Level) -> Vec<u8> {
         rows[i * bpp..i * bpp + bpp].copy_from_slice(&px[..bpp]);
     }
     let mut filtered = Vec::with_capacity((stride + 1) * h);
-    let mut candidate = vec![0u8; stride];
     let mut best = vec![0u8; stride];
     let zero = vec![0u8; stride];
     for y in 0..h {
@@ -94,30 +93,43 @@ pub fn encode_with(img: &Image, level: Level) -> Vec<u8> {
         } else {
             &zero[..]
         };
-        let mut best_score = u64::MAX;
-        let mut best_ty = 0u8;
-        for ty in 0..5u8 {
-            for x in 0..stride {
-                let a = if x >= bpp { cur[x - bpp] } else { 0 };
-                let b = prev[x];
-                let c = if x >= bpp { prev[x - bpp] } else { 0 };
-                candidate[x] = match ty {
-                    0 => cur[x],
-                    1 => cur[x].wrapping_sub(a),
-                    2 => cur[x].wrapping_sub(b),
-                    3 => cur[x].wrapping_sub(((a as u16 + b as u16) / 2) as u8),
-                    _ => cur[x].wrapping_sub(paeth(a, b, c)),
-                };
+        // Score each filter (sum of absolute signed residuals) without
+        // materialising it, then write only the best one.
+        let mut scores = [0u32; 5];
+        for x in 0..stride {
+            let (a, c) = if x >= bpp {
+                (cur[x - bpp], prev[x - bpp])
+            } else {
+                (0, 0)
+            };
+            let b = prev[x];
+            let v = cur[x];
+            let r = [
+                v,
+                v.wrapping_sub(a),
+                v.wrapping_sub(b),
+                v.wrapping_sub(((a as u16 + b as u16) / 2) as u8),
+                v.wrapping_sub(paeth(a, b, c)),
+            ];
+            for k in 0..5 {
+                scores[k] += (r[k] as i8).unsigned_abs() as u32;
             }
-            let score: u64 = candidate
-                .iter()
-                .map(|&v| (v as i8).unsigned_abs() as u64)
-                .sum();
-            if score < best_score {
-                best_score = score;
-                best_ty = ty;
-                best.copy_from_slice(&candidate);
-            }
+        }
+        let best_ty = (0..5).min_by_key(|&k| scores[k]).unwrap_or(0) as u8;
+        for x in 0..stride {
+            let (a, c) = if x >= bpp {
+                (cur[x - bpp], prev[x - bpp])
+            } else {
+                (0, 0)
+            };
+            let b = prev[x];
+            best[x] = match best_ty {
+                0 => cur[x],
+                1 => cur[x].wrapping_sub(a),
+                2 => cur[x].wrapping_sub(b),
+                3 => cur[x].wrapping_sub(((a as u16 + b as u16) / 2) as u8),
+                _ => cur[x].wrapping_sub(paeth(a, b, c)),
+            };
         }
         filtered.push(best_ty);
         filtered.extend_from_slice(&best);

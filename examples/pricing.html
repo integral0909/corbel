@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pricing</title>
+<style>
+  body { margin: 0; font-family: sans-serif; color: #222; background: white; }
+  .hero { text-align: center; padding: 40px 20px 24px; background: linear-gradient(180deg, #4338ca, #6d28d9); color: white; }
+  .hero h1 { margin: 0 0 8px; font-size: 32px; }
+  .hero p { margin: 0; color: #e0e7ff; font-size: 16px; }
+  .plans { display: flex; justify-content: center; gap: 20px; padding: 0 24px; margin-top: -10px; position: relative; }
+  .plan { width: 220px; background: white; border: 1px solid #e5e7eb; border-radius: 12px; padding: 24px 20px;
+          text-align: center; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08); position: relative; }
+  .plan.featured { border: 2px solid #6d28d9; transform: none; }
+  .badge { position: absolute; top: -12px; left: 50%; margin-left: -45px; width: 90px; background: #f59e0b; color: white;
+           font-size: 11px; font-weight: bold; padding: 4px 0; border-radius: 999px; text-transform: uppercase; }
+  .plan h2 { margin: 0 0 6px; font-size: 18px; }
+  .price { font-size: 36px; font-weight: bold; margin: 10px 0 0; }
+  .price small { font-size: 14px; color: #6b7280; font-weight: normal; }
+  .plan ul { list-style: none; padding: 0; margin: 18px 0; text-align: left; font-size: 14px; }
+  .plan li { padding: 6px 0; border-bottom: 1px solid #f3f4f6; }
+  .plan li::before { content: "\2713  "; color: #16a34a; font-weight: bold; }
+  .btn { display: block; padding: 10px; border-radius: 8px; background: #eef2ff; color: #4338ca; font-weight: bold; font-size: 14px; }
+  .featured .btn { background: #6d28d9; color: white; }
+  h3 { text-align: center; margin: 40px 0 12px; font-size: 20px; }
+  table { margin: 0 auto 40px; border-collapse: collapse; width: 700px; font-size: 14px; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: center; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: #f9fafb; color: #374151; }
+  tbody tr:nth-child(even) { background: #fafafa; }
+  .yes { color: #16a34a; font-weight: bold; }
+  .no { color: #d1d5db; }
+</style>
+</head>
+<body>
+  <div class="hero">
+    <h1>Simple, honest pricing</h1>
+    <p>Start free. Upgrade when your team grows.</p>
+  </div>
+  <div class="plans">
+    <div class="plan">
+      <h2>Starter</h2>
+      <div class="price">$0<small> / month</small></div>
+      <ul><li>3 projects</li><li>1 GB storage</li><li>Community support</li></ul>
+      <span class="btn">Get started</span>
+    </div>
+    <div class="plan featured">
+      <div class="badge">Popular</div>
+      <h2>Team</h2>
+      <div class="price">$24<small> / month</small></div>
+      <ul><li>Unlimited projects</li><li>50 GB storage</li><li>Email support</li></ul>
+      <span class="btn">Start trial</span>
+    </div>
+    <div class="plan">
+      <h2>Business</h2>
+      <div class="price">$79<small> / month</small></div>
+      <ul><li>Everything in Team</li><li>1 TB storage</li><li>Phone support</li></ul>
+      <span class="btn">Contact sales</span>
+    </div>
+  </div>
+  <h3>Compare plans</h3>
+  <table>
+    <thead><tr><th>Feature</th><th>Starter</th><th>Team</th><th>Business</th></tr></thead>
+    <tbody>
+      <tr><td>Projects</td><td>3</td><td>Unlimited</td><td>Unlimited</td></tr>
+      <tr><td>Storage</td><td>1 GB</td><td>50 GB</td><td>1 TB</td></tr>
+      <tr><td>Single sign-on</td><td class="no">&mdash;</td><td class="yes">&#10003;</td><td class="yes">&#10003;</td></tr>
+      <tr><td>Audit log</td><td class="no">&mdash;</td><td class="no">&mdash;</td><td class="yes">&#10003;</td></tr>
+      <tr><td>Support</td><td>Community</td><td>Email</td><td>Phone</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

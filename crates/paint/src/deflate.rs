@@ -518,7 +518,7 @@ fn lz77(data: &[u8], level: Level) -> Vec<Sym> {
     let lazy = level == Level::Best;
     let n = data.len();
     let mut head = vec![u32::MAX; 1 << HASH_BITS];
-    let mut prev = vec![u32::MAX; n.max(1)];
+    let mut prev = vec![u32::MAX; WINDOW];
     let hash = |i: usize| -> usize {
         let v = (data[i] as u32) << 16 | (data[i + 1] as u32) << 8 | data[i + 2] as u32;
         (v.wrapping_mul(0x9E37_79B1) >> (32 - HASH_BITS)) as usize
@@ -526,7 +526,7 @@ fn lz77(data: &[u8], level: Level) -> Vec<Sym> {
     let insert = |head: &mut Vec<u32>, prev: &mut Vec<u32>, i: usize| {
         if i + 2 < n {
             let h = hash(i);
-            prev[i] = head[h];
+            prev[i & (WINDOW - 1)] = head[h];
             head[h] = i as u32;
         }
     };
@@ -541,7 +541,7 @@ fn lz77(data: &[u8], level: Level) -> Vec<Sym> {
         let mut chain = chain_limit;
         while cand != u32::MAX && chain > 0 {
             let c = cand as usize;
-            if i - c > WINDOW {
+            if c >= i || i - c >= WINDOW {
                 break;
             }
             if data[c + best_len.min(max_len - 1)] == data[i + best_len.min(max_len - 1)] {
@@ -557,7 +557,7 @@ fn lz77(data: &[u8], level: Level) -> Vec<Sym> {
                     }
                 }
             }
-            cand = prev[c];
+            cand = prev[c & (WINDOW - 1)];
             chain -= 1;
         }
         (best_len, best_dist)
@@ -834,6 +834,19 @@ pub fn deflate(data: &[u8], level: Level) -> Vec<u8> {
         w.put(1, 1);
         w.put(1, 2);
         w.put_code(0, 7);
+        return w.finish();
+    }
+    if level == Level::Store {
+        let pieces: Vec<&[u8]> = data.chunks(65535).collect();
+        for (pi, piece) in pieces.iter().enumerate() {
+            w.put(u32::from(pi + 1 == pieces.len()), 1);
+            w.put(0, 2);
+            w.align();
+            let len = piece.len() as u16;
+            w.out.extend_from_slice(&len.to_le_bytes());
+            w.out.extend_from_slice(&(!len).to_le_bytes());
+            w.out.extend_from_slice(piece);
+        }
         return w.finish();
     }
     let syms = lz77(data, level);
