@@ -10,3 +10,5 @@ authors.workspace = true
 [dependencies]
 corbel-css = { path = "../css" }
 corbel-text = { path = "../text" }
+corbel-layout = { path = "../layout" }
+corbel-style = { path = "../style" }

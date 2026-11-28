@@ -1,0 +1,21 @@
+[package]
+name = "corbel"
+description = "An HTML and CSS rendering engine that lays out web pages and paints them to PNG"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+
+[[bin]]
+name = "corbel"
+path = "src/main.rs"
+
+[dependencies]
+corbel-html = { path = "../html" }
+corbel-css = { path = "../css" }
+corbel-style = { path = "../style" }
+corbel-text = { path = "../text" }
+corbel-layout = { path = "../layout" }
+corbel-paint = { path = "../paint" }

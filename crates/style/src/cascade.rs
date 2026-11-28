@@ -38,7 +38,7 @@ pub struct Cascade {
 
 /// Computed styles for a document.
 pub struct Styles {
-    /// Style per node, indexed by `NodeId.0`. Text nodes get their parent's style.
+    /// Style per node, indexed by `NodeId.0`. Text nodes get the inherited part of their parent's style.
     pub nodes: Vec<Option<Rc<ComputedStyle>>>,
     pub before: HashMap<NodeId, Rc<ComputedStyle>>,
     pub after: HashMap<NodeId, Rc<ComputedStyle>>,
@@ -246,6 +246,7 @@ impl Cascade {
         let root_style = Rc::new(ComputedStyle::initial());
         let mut cand = Vec::new();
         let mut root_font_size = MEDIUM_FONT_SIZE;
+        let mut text_cache: Option<(usize, Rc<ComputedStyle>)> = None;
         // Iterative pre-order walk so deep documents do not overflow the stack.
         let mut stack: Vec<(NodeId, Rc<ComputedStyle>, bool)> = doc
             .children(doc.root())
@@ -271,7 +272,18 @@ impl Cascade {
                     }
                     s
                 }
-                NodeData::Text(_) => parent.clone(),
+                NodeData::Text(_) => {
+                    // Text gets only the inherited properties of its parent.
+                    let key = Rc::as_ptr(&parent) as usize;
+                    match &text_cache {
+                        Some((k, st)) if *k == key => st.clone(),
+                        _ => {
+                            let st = Rc::new(ComputedStyle::inherit_from(&parent));
+                            text_cache = Some((key, st.clone()));
+                            st
+                        }
+                    }
+                }
                 _ => continue,
             };
             styles.nodes[id.0] = Some(style.clone());

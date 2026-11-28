@@ -3,6 +3,18 @@
 version = 3
 
 [[package]]
+name = "corbel"
+version = "0.1.0"
+dependencies = [
+ "corbel-css",
+ "corbel-html",
+ "corbel-layout",
+ "corbel-paint",
+ "corbel-style",
+ "corbel-text",
+]
+
+[[package]]
 name = "corbel-css"
 version = "0.1.0"
 
@@ -11,10 +23,22 @@ name = "corbel-html"
 version = "0.1.0"
 
 [[package]]
+name = "corbel-layout"
+version = "0.1.0"
+dependencies = [
+ "corbel-css",
+ "corbel-html",
+ "corbel-style",
+ "corbel-text",
+]
+
+[[package]]
 name = "corbel-paint"
 version = "0.1.0"
 dependencies = [
  "corbel-css",
+ "corbel-layout",
+ "corbel-style",
  "corbel-text",
 ]
 
