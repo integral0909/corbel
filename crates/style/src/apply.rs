@@ -953,8 +953,22 @@ fn apply_value(
                     continue;
                 }
                 if after_slash {
-                    sz.push(v);
-                    continue;
+                    let is_size = v.ident().is_some_and(|i| {
+                        matches!(
+                            i.to_ascii_lowercase().as_str(),
+                            "cover" | "contain" | "auto"
+                        )
+                    }) || parse_length(v).is_some();
+                    let kw = v.ident().map(|i| i.to_ascii_lowercase());
+                    let cover_like = matches!(kw.as_deref(), Some("cover") | Some("contain"));
+                    if is_size && sz.len() < 2 && !(sz.len() == 1 && cover_like) {
+                        sz.push(v);
+                        if cover_like {
+                            after_slash = false;
+                        }
+                        continue;
+                    }
+                    after_slash = false;
                 }
                 if let Some(id) = v.ident() {
                     let id = id.to_ascii_lowercase();
@@ -986,19 +1000,21 @@ fn apply_value(
                     return None;
                 }
             }
-            s.background_color = bg_color;
-            s.background_image = image;
-            s.background_repeat = repeat;
-            s.background_position = if pos.is_empty() {
+            let position = if pos.is_empty() {
                 (Lp::ZERO, Lp::ZERO)
             } else {
                 background_position(&pos, s, ctx)?
             };
-            s.background_size = if sz.is_empty() {
+            let size = if sz.is_empty() {
                 BackgroundSize::Auto
             } else {
                 background_size(&sz, s, ctx)?
             };
+            s.background_color = bg_color;
+            s.background_image = image;
+            s.background_repeat = repeat;
+            s.background_position = position;
+            s.background_size = size;
         }
         "box-shadow" => s.box_shadow = box_shadow(value, s, ctx, st)?,
         "opacity" => {

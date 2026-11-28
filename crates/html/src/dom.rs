@@ -255,8 +255,18 @@ impl Document {
     /// Dumps the tree in the html5lib tree-construction test format.
     pub fn dump(&self) -> String {
         let mut out = String::new();
-        for &c in self.children(self.root()) {
-            self.dump_node(c, 0, &mut out);
+        // Iterative walk so that deep trees cannot overflow the stack.
+        let mut stack: Vec<(NodeId, usize)> = self
+            .children(self.root())
+            .iter()
+            .rev()
+            .map(|&c| (c, 0))
+            .collect();
+        while let Some((id, depth)) = stack.pop() {
+            self.dump_node(id, depth, &mut out);
+            for &c in self.children(id).iter().rev() {
+                stack.push((c, depth + 1));
+            }
         }
         out
     }
@@ -296,9 +306,6 @@ impl Document {
             NodeData::Comment(c) => {
                 let _ = writeln!(out, "| {indent}<!-- {c} -->");
             }
-        }
-        for &c in self.children(id) {
-            self.dump_node(c, depth + 1, out);
         }
     }
 }

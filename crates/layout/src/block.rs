@@ -7,23 +7,21 @@ use crate::fragment::{Edges, Fragment, FragmentKind, Rect, TextRun};
 use crate::{flex, inline, table};
 use corbel_style::{BoxSizing, Clear, ComputedStyle, Float, Overflow, Position, Size};
 use corbel_text::{FaceChoice, FontSet};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-/// A pending absolutely positioned box.
-pub(crate) struct PendingAbs<'a> {
-    pub b: &'a LayoutBox,
-    pub id: usize,
-}
+type CacheKey = (usize, u32, u32, u32, u32, bool);
 
 /// Shared state for one layout pass.
 pub struct LayoutCtx<'a> {
     pub fonts: &'static FontSet,
     pub viewport: (f32, f32),
     intrinsic_cache: RefCell<HashMap<usize, (f32, f32)>>,
-    abs_stack: RefCell<Vec<Vec<PendingAbs<'a>>>>,
-    next_id: Cell<usize>,
+    /// Boxes referenced by placeholder fragments, indexed by placeholder id.
+    abs_boxes: RefCell<Vec<&'a LayoutBox>>,
+    /// Results of independent layouts (flex items, cells, atomics...).
+    layout_cache: RefCell<HashMap<CacheKey, (Fragment, CollapsedMargin, CollapsedMargin)>>,
 }
 
 impl<'a> LayoutCtx<'a> {
@@ -32,8 +30,8 @@ impl<'a> LayoutCtx<'a> {
             fonts: FontSet::shared(),
             viewport,
             intrinsic_cache: RefCell::new(HashMap::new()),
-            abs_stack: RefCell::new(Vec::new()),
-            next_id: Cell::new(0),
+            abs_boxes: RefCell::new(Vec::new()),
+            layout_cache: RefCell::new(HashMap::new()),
         }
     }
 
@@ -42,29 +40,21 @@ impl<'a> LayoutCtx<'a> {
             .select(&s.font_family, s.is_bold(), s.is_italic())
     }
 
-    /// Creates a placeholder fragment for an absolutely positioned box and
-    /// registers the box with the nearest positioned ancestor.
+    /// Creates a placeholder fragment marking the static position of an
+    /// absolutely positioned box. The box is laid out later by its
+    /// containing block, which finds the placeholder in its fragment tree.
     pub(crate) fn placeholder(&self, b: &'a LayoutBox) -> Fragment {
-        let id = self.next_id.get();
-        self.next_id.set(id + 1);
-        let mut stack = self.abs_stack.borrow_mut();
-        let level = if b.style.position == Position::Fixed {
-            stack.first_mut()
-        } else {
-            stack.last_mut()
-        };
-        if let Some(l) = level {
-            l.push(PendingAbs { b, id });
-        }
-        Fragment::new(FragmentKind::Placeholder(id), b.style.clone(), None)
+        let mut boxes = self.abs_boxes.borrow_mut();
+        boxes.push(b);
+        Fragment::new(
+            FragmentKind::Placeholder(boxes.len() - 1),
+            b.style.clone(),
+            None,
+        )
     }
 
-    pub(crate) fn push_abs_level(&self) {
-        self.abs_stack.borrow_mut().push(Vec::new());
-    }
-
-    pub(crate) fn pop_abs_level(&self) -> Vec<PendingAbs<'a>> {
-        self.abs_stack.borrow_mut().pop().unwrap_or_default()
+    fn abs_box(&self, id: usize) -> Option<&'a LayoutBox> {
+        self.abs_boxes.borrow().get(id).copied()
     }
 
     /// Min/max content widths of the border box.
@@ -378,9 +368,24 @@ pub fn layout_block_level<'a>(
     floats: &mut FloatCtx,
     opts: BlockOpts,
 ) -> BlockOut {
-    let positioned = b.style.position != Position::Static;
-    if positioned {
-        ctx.push_abs_level();
+    let cacheable = opts.no_auto_margins && pos == (0.0, 0.0) && !floats.has_floats();
+    let key = (
+        b as *const LayoutBox as usize,
+        cb_w.to_bits(),
+        cb_h.map_or(u32::MAX, f32::to_bits),
+        opts.force_width.map_or(u32::MAX, f32::to_bits),
+        opts.force_height.map_or(u32::MAX, f32::to_bits),
+        opts.is_root,
+    );
+    if cacheable {
+        if let Some((f, mt, mb)) = ctx.layout_cache.borrow().get(&key) {
+            return BlockOut {
+                frag: f.clone(),
+                mt: *mt,
+                mb: *mb,
+                through: false,
+            };
+        }
     }
     let mut out = match b.kind {
         BoxKind::Flex => flex::layout_flex(ctx, b, cb_w, cb_h, opts),
@@ -388,9 +393,13 @@ pub fn layout_block_level<'a>(
         BoxKind::Image(_) => layout_replaced(ctx, b, cb_w, cb_h, opts),
         _ => layout_block(ctx, b, cb_w, cb_h, pos, floats, opts),
     };
-    if positioned {
-        let pending = ctx.pop_abs_level();
-        layout_absolutes(ctx, &mut out.frag, pending);
+    if b.style.position != Position::Static {
+        layout_absolutes(ctx, &mut out.frag, false);
+    }
+    if cacheable {
+        ctx.layout_cache
+            .borrow_mut()
+            .insert(key, (out.frag.clone(), out.mt, out.mb));
     }
     out
 }
@@ -398,7 +407,6 @@ pub fn layout_block_level<'a>(
 /// Lays out the root element inside the initial containing block.
 pub fn layout_root<'a>(ctx: &LayoutCtx<'a>, root: &'a LayoutBox) -> Fragment {
     let (vw, vh) = ctx.viewport;
-    ctx.push_abs_level();
     let mut floats = FloatCtx::default();
     let opts = BlockOpts {
         is_root: true,
@@ -417,8 +425,7 @@ pub fn layout_root<'a>(ctx: &LayoutCtx<'a>, root: &'a LayoutBox) -> Fragment {
     let content_h = html.rect.bottom() + html.margin.bottom;
     vp.rect = Rect::new(0.0, 0.0, vw, vh.max(content_h).max(floats.bottom()));
     vp.children.push(html);
-    let pending = ctx.pop_abs_level();
-    layout_absolutes(ctx, &mut vp, pending);
+    layout_absolutes(ctx, &mut vp, true);
     vp
 }
 
@@ -440,7 +447,7 @@ fn layout_block<'a>(
     let mut m = box_metrics(s, cb_w);
     let bp_h = m.bp_h();
     let bp_v = m.bp_v();
-    let is_bfc = opts.is_root || establishes_bfc(b);
+    let is_bfc = opts.is_root || opts.no_auto_margins || establishes_bfc(b);
 
     // A BFC root next to floats is narrowed to avoid them.
     let mut float_shift = 0.0;
@@ -909,13 +916,52 @@ fn layout_replaced<'a>(
     }
 }
 
-/// Lays out absolutely positioned boxes whose containing block is `cb`.
-pub(crate) fn layout_absolutes<'a>(
-    ctx: &LayoutCtx<'a>,
-    cb: &mut Fragment,
-    pending: Vec<PendingAbs<'a>>,
-) {
-    if pending.is_empty() {
+/// Collects placeholder ids under `f`. Descends into positioned boxes only
+/// when looking for fixed boxes (whose containing block is the viewport).
+fn collect_placeholders(ctx: &LayoutCtx, f: &Fragment, root: bool, out: &mut Vec<usize>) {
+    for c in &f.children {
+        if let FragmentKind::Placeholder(id) = c.kind {
+            if let Some(b) = ctx.abs_box(id) {
+                let fixed = b.style.position == Position::Fixed;
+                if fixed == root || (root && !fixed) {
+                    out.push(id);
+                }
+            }
+            continue;
+        }
+        let positioned =
+            matches!(c.kind, FragmentKind::Box) && c.style.position != Position::Static;
+        if positioned {
+            if root {
+                collect_fixed(ctx, c, out);
+            }
+            continue;
+        }
+        collect_placeholders(ctx, c, root, out);
+    }
+}
+
+fn collect_fixed(ctx: &LayoutCtx, f: &Fragment, out: &mut Vec<usize>) {
+    for c in &f.children {
+        if let FragmentKind::Placeholder(id) = c.kind {
+            if ctx
+                .abs_box(id)
+                .is_some_and(|b| b.style.position == Position::Fixed)
+            {
+                out.push(id);
+            }
+            continue;
+        }
+        collect_fixed(ctx, c, out);
+    }
+}
+
+/// Lays out the absolutely positioned boxes whose containing block is `cb`.
+/// For the viewport (`root`), this includes all fixed boxes.
+pub(crate) fn layout_absolutes<'a>(ctx: &LayoutCtx<'a>, cb: &mut Fragment, root: bool) {
+    let mut ids = Vec::new();
+    collect_placeholders(ctx, cb, root, &mut ids);
+    if ids.is_empty() {
         return;
     }
     let pr = if matches!(cb.kind, FragmentKind::Viewport) {
@@ -924,9 +970,12 @@ pub(crate) fn layout_absolutes<'a>(
         let p = cb.padding_rect();
         Rect::new(p.x - cb.rect.x, p.y - cb.rect.y, p.w, p.h)
     };
-    for p in pending {
-        let (sx, sy) = cb.find_placeholder(p.id).unwrap_or((pr.x, pr.y));
-        let f = layout_abs_box(ctx, p.b, pr, (sx, sy));
+    for id in ids {
+        let Some(b) = ctx.abs_box(id) else {
+            continue;
+        };
+        let (sx, sy) = cb.find_placeholder(id).unwrap_or((pr.x, pr.y));
+        let f = layout_abs_box(ctx, b, pr, (sx, sy));
         cb.children.push(f);
     }
 }

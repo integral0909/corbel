@@ -787,7 +787,7 @@ pub fn render(items: &[Item], canvas: &mut Canvas) {
                         None
                     } else {
                         Some(Mask::from_polygons(
-                            r.inflate(1.0),
+                            r.inflate(1.0).intersect(&canvas.clip().inflate(1.0)),
                             &[rrect_points(&r, radii)],
                         ))
                     }
@@ -893,7 +893,10 @@ fn draw_shadow(canvas: &mut Canvas, rect: RectF, radii: Radii, sh: &BoxShadow) {
         }
         let mut m = Mask::from_polygons(region, &[rrect_points(&s, sr)]);
         m.blur(sigma);
-        let hole = Mask::from_polygons(rect.inflate(1.0), &[rrect_points(&rect, radii)]);
+        let hole = Mask::from_polygons(
+            rect.inflate(1.0).intersect(&region),
+            &[rrect_points(&rect, radii)],
+        );
         m.subtract(&hole);
         canvas.fill_mask(&m, sh.color);
     } else {
@@ -904,7 +907,12 @@ fn draw_shadow(canvas: &mut Canvas, rect: RectF, radii: Radii, sh: &BoxShadow) {
             (rect.w - 2.0 * sh.spread).max(0.0),
             (rect.h - 2.0 * sh.spread).max(0.0),
         );
-        let region = rect.inflate(1.0);
+        let region = rect
+            .inflate(pad + 2.0)
+            .intersect(&canvas.clip().inflate(pad + 2.0));
+        if region.is_empty() {
+            return;
+        }
         let mut m =
             Mask::from_polygons(region, &[rrect_points(&rect.inflate(pad + 2.0), [0.0; 4])]);
         let hole = Mask::from_polygons(

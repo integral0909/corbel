@@ -122,7 +122,12 @@ struct Builder<'a> {
     images: &'a ImageLoader<'a>,
     /// Counter for ordered lists: (start, step) per list ancestor.
     list_counters: Vec<i64>,
+    depth: usize,
 }
+
+/// Elements nested deeper than this are flattened into their ancestor so
+/// that layout and painting recursion stay bounded.
+pub const MAX_BOX_DEPTH: usize = 200;
 
 /// Builds the box tree for a document. Returns `None` if the root element
 /// generates no box.
@@ -133,6 +138,7 @@ pub fn build_box_tree(doc: &Document, styles: &Styles, images: &ImageLoader) -> 
         styles,
         images,
         list_counters: Vec::new(),
+        depth: 0,
     };
     let mut out = Vec::new();
     b.element(root, &mut out);
@@ -292,6 +298,21 @@ impl Builder<'_> {
         if style.display == Display::None {
             return;
         }
+        if self.depth >= MAX_BOX_DEPTH {
+            // Too deep: keep only the text content.
+            let text = self.doc.text_content(id);
+            if !text.is_empty() {
+                let ts = Rc::new(ComputedStyle::inherit_from(&style));
+                out.push(LayoutBox::new(BoxKind::Text(text), ts, None));
+            }
+            return;
+        }
+        self.depth += 1;
+        self.element_inner(id, style, out);
+        self.depth -= 1;
+    }
+
+    fn element_inner(&mut self, id: NodeId, style: Rc<ComputedStyle>, out: &mut Vec<LayoutBox>) {
         let tag = self.doc.tag_name(id).unwrap_or("").to_string();
         if style.display == Display::Contents {
             self.children(id, out);

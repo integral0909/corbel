@@ -132,6 +132,11 @@ impl Mask {
 
     /// Rasterizes polygons (each a closed contour) over the given region.
     pub fn from_polygons(region: RectF, polys: &[Vec<Vec2>]) -> Mask {
+        // Nothing outside this range can reach a canvas.
+        let region = region.intersect(&RectF::new(-64.0, -64.0, 16512.0, 16512.0));
+        if !(region.w.is_finite() && region.h.is_finite()) || region.w * region.h > 64e6 {
+            return Mask::new(0, 0, 0, 0);
+        }
         let x0 = region.x.floor() as i32;
         let y0 = region.y.floor() as i32;
         let w = ((region.right().ceil() as i32 - x0).max(0) as usize).min(16384);
