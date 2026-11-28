@@ -1,0 +1,107 @@
+/* User-agent stylesheet, based on the rendering section of the HTML standard. */
+
+html, address, blockquote, body, center, dialog, div, figure, figcaption,
+footer, form, header, hr, legend, listing, main, p, plaintext, pre, search,
+xmp, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section, dl, dd,
+dt, ol, ul, menu, dir, details, summary, fieldset, optgroup {
+  display: block;
+}
+
+head, link, meta, script, style, title, template, noscript, area, base,
+basefont, datalist, param, rp, source, track, [hidden], dialog:not([open]),
+input[type=hidden], noembed, noframes {
+  display: none;
+}
+
+html { color: black; }
+body { margin: 8px; }
+
+p, blockquote, figure, dl, listing, plaintext, pre, xmp { margin-top: 1em; margin-bottom: 1em; }
+blockquote, figure { margin-left: 40px; margin-right: 40px; }
+dd { margin-left: 40px; }
+
+h1 { font-size: 2em; margin-top: 0.67em; margin-bottom: 0.67em; font-weight: bold; }
+h2 { font-size: 1.5em; margin-top: 0.83em; margin-bottom: 0.83em; font-weight: bold; }
+h3 { font-size: 1.17em; margin-top: 1em; margin-bottom: 1em; font-weight: bold; }
+h4 { margin-top: 1.33em; margin-bottom: 1.33em; font-weight: bold; }
+h5 { font-size: 0.83em; margin-top: 1.67em; margin-bottom: 1.67em; font-weight: bold; }
+h6 { font-size: 0.67em; margin-top: 2.33em; margin-bottom: 2.33em; font-weight: bold; }
+
+ul, ol, menu, dir { margin-top: 1em; margin-bottom: 1em; padding-left: 40px; }
+ol { list-style-type: decimal; }
+ul ul, ol ul, ul menu, ol menu { list-style-type: circle; }
+ul ul ul, ul ol ul, ol ul ul, ol ol ul { list-style-type: square; }
+ul ul, ul ol, ol ul, ol ol { margin-top: 0; margin-bottom: 0; }
+li { display: list-item; }
+
+table { display: table; border-spacing: 2px; border-collapse: separate; box-sizing: border-box; }
+caption { display: table-caption; text-align: center; }
+colgroup { display: table-column-group; }
+col { display: table-column; }
+thead { display: table-header-group; vertical-align: middle; }
+tbody { display: table-row-group; vertical-align: middle; }
+tfoot { display: table-footer-group; vertical-align: middle; }
+tr { display: table-row; vertical-align: inherit; }
+td, th { display: table-cell; vertical-align: inherit; padding: 1px; }
+th { font-weight: bold; text-align: center; }
+
+b, strong { font-weight: bolder; }
+i, cite, em, var, dfn, address { font-style: italic; }
+small { font-size: smaller; }
+big { font-size: larger; }
+sub { vertical-align: sub; font-size: smaller; }
+sup { vertical-align: super; font-size: smaller; }
+u, ins { text-decoration: underline; }
+s, strike, del { text-decoration: line-through; }
+mark { background-color: yellow; color: black; }
+center { text-align: center; }
+
+a:link { color: #0000ee; text-decoration: underline; }
+
+pre, code, kbd, samp, tt, listing, plaintext, xmp { font-family: monospace; }
+pre, listing, plaintext, xmp { white-space: pre; }
+textarea { white-space: pre-wrap; }
+nobr { white-space: nowrap; }
+
+hr {
+  color: gray;
+  border-style: inset;
+  border-width: 1px;
+  margin: 0.5em auto;
+  overflow: hidden;
+}
+
+fieldset { margin-left: 2px; margin-right: 2px; border: 2px groove #c0c0c0; padding: 0.35em 0.75em 0.625em; }
+legend { padding-left: 2px; padding-right: 2px; }
+
+img { display: inline; }
+iframe { border: 2px inset; }
+video, canvas, svg { display: inline-block; }
+
+input, select, button, textarea {
+  display: inline-block;
+  font-family: sans-serif;
+  font-size: 13.33px;
+  color: black;
+}
+input, textarea, select {
+  border: 1px solid #767676;
+  background-color: white;
+  padding: 1px 2px;
+}
+input { width: 150px; }
+button, input[type=submit], input[type=button], input[type=reset] {
+  border: 1px solid #767676;
+  background-color: #efefef;
+  padding: 1px 6px;
+  border-radius: 2px;
+  text-align: center;
+  width: auto;
+}
+input[type=checkbox], input[type=radio] { width: 13px; height: 13px; padding: 0; margin: 3px 3px 3px 4px; }
+textarea { width: 180px; height: 32px; }
+option { display: block; }
+
+ruby { display: inline; }
+rt { font-size: 50%; }
+summary { font-weight: normal; }
