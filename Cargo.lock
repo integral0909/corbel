@@ -11,9 +11,21 @@ name = "corbel-html"
 version = "0.1.0"
 
 [[package]]
+name = "corbel-paint"
+version = "0.1.0"
+dependencies = [
+ "corbel-css",
+ "corbel-text",
+]
+
+[[package]]
 name = "corbel-style"
 version = "0.1.0"
 dependencies = [
  "corbel-css",
  "corbel-html",
 ]
+
+[[package]]
+name = "corbel-text"
+version = "0.1.0"

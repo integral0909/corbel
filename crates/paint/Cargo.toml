@@ -1,0 +1,12 @@
+[package]
+name = "corbel-paint"
+description = "Display list, software rasterizer and PNG codec for corbel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+corbel-css = { path = "../css" }
+corbel-text = { path = "../text" }

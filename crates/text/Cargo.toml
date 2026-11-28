@@ -1,0 +1,10 @@
+[package]
+name = "corbel-text"
+description = "TrueType parsing, glyph rasterization and text measurement for corbel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
