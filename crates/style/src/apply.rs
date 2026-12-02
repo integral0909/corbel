@@ -609,10 +609,8 @@ fn box_shadow(
                 inset = true;
             } else if let Some(l) = px_len(v, s, ctx) {
                 lens.push(l);
-            } else if let Some(c) = color(v, s) {
-                col = Some(c);
             } else {
-                return None;
+                col = Some(color(v, s)?);
             }
         }
         if lens.len() < 2 || lens.len() > 4 {
@@ -872,10 +870,8 @@ fn apply_value(
                     style = Some(b);
                 } else if let Some(bw) = border_width(v, s, ctx) {
                     width = Some(bw);
-                } else if let Some(c) = color(v, s) {
-                    col = Some(c);
                 } else {
-                    return None;
+                    col = Some(color(v, s)?);
                 }
             }
             let sides: Vec<usize> = if name == "border" {
@@ -1036,10 +1032,8 @@ fn apply_value(
                     style = b;
                 } else if let Some(bw) = border_width(v, s, ctx) {
                     width = bw;
-                } else if let Some(c) = color(v, s) {
-                    col = Some(c);
                 } else {
-                    return None;
+                    col = Some(color(v, s)?);
                 }
             }
             s.outline_width = width;
@@ -1217,10 +1211,8 @@ fn apply_value(
                 let id = v.ident()?;
                 if let Some(p) = ListStylePosition::from_css(id) {
                     pos = p;
-                } else if let Some(t) = ListStyleType::from_css(id) {
-                    ty = t;
                 } else {
-                    return None;
+                    ty = ListStyleType::from_css(id)?;
                 }
             }
             s.list_style_type = ty;
@@ -1244,10 +1236,8 @@ fn apply_value(
                 let id = v.ident()?;
                 if let Some(d) = FlexDirection::from_css(id) {
                     s.flex_direction = d;
-                } else if let Some(f) = FlexWrap::from_css(id) {
-                    s.flex_wrap = f;
                 } else {
-                    return None;
+                    s.flex_wrap = FlexWrap::from_css(id)?;
                 }
             }
         }

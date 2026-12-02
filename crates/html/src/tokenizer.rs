@@ -242,13 +242,11 @@ impl Tokenizer {
     }
 
     fn peek_is(&self, s: &str, ci: bool) -> bool {
-        let mut i = self.pos;
-        for c in s.chars() {
+        for (i, c) in (self.pos..).zip(s.chars()) {
             match self.input.get(i) {
                 Some(&d) if d == c || (ci && d.eq_ignore_ascii_case(&c)) => {}
                 _ => return false,
             }
-            i += 1;
         }
         true
     }

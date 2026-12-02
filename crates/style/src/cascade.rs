@@ -387,7 +387,7 @@ impl Cascade {
 type Entry<'a> = (u8, Specificity, usize, usize, &'a Declaration);
 
 fn cascade_into(list: &mut [Entry], ctx: &Ctx) -> ComputedStyle {
-    list.sort_by(|a, b| (a.0, a.1, a.2, a.3).cmp(&(b.0, b.1, b.2, b.3)));
+    list.sort_by_key(|a| (a.0, a.1, a.2, a.3));
     let mut s = ComputedStyle::inherit_from(ctx.parent);
     let mut st = ApplyState::default();
     for e in list.iter().filter(|e| is_early(&e.4.name)) {
